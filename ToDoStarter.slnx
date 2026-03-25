@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ToDoStarter/ToDoStarter.Client/ToDoStarter.Client.csproj" />
+  <Project Path="ToDoStarter/ToDoStarter/ToDoStarter.csproj" />
+</Solution>
