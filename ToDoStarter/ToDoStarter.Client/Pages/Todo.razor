@@ -1,0 +1,167 @@
+@page "/todo"
+@rendermode InteractiveWebAssembly
+@using ToDoStarter.Client.Models
+@inject HttpClient Http
+
+<PageTitle>Todos</PageTitle>
+
+<h1>Todos</h1>
+
+<div class="mb-4">
+    <EditForm Model="newItem" OnValidSubmit="AddTodoAsync" FormName="todo-create-form">
+        <div class="mb-2">
+            <InputText class="form-control" @bind-Value="newItem.Title" placeholder="Title" />
+        </div>
+        <div class="mb-2">
+            <InputText class="form-control" @bind-Value="newItem.Description" placeholder="Description" />
+        </div>
+        <button class="btn btn-primary" type="submit" disabled="@isSaving">Add Todo</button>
+    </EditForm>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (isLoading)
+{
+    <p>Loading todos...</p>
+}
+else if (items.Count == 0)
+{
+    <p>No todos yet.</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var item in items)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
+                <div class="form-check">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           checked="@item.IsCompleted"
+                           @onchange="(e) => SetCompletedAsync(item, e)" />
+                </div>
+                <div class="flex-grow-1">
+                    <div class="fw-semibold @(item.IsCompleted ? "text-decoration-line-through text-muted" : string.Empty)">@item.Title</div>
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                    {
+                        <div class="text-muted small">@item.Description</div>
+                    }
+                </div>
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(item.Id)">Delete</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly List<TodoItem> items = new();
+    private TodoItem newItem = new();
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+
+            var data = await Http.GetFromJsonAsync<List<TodoItem>>("api/todo") ?? new List<TodoItem>();
+            items.Clear();
+            items.AddRange(data);
+        }
+        catch
+        {
+            errorMessage = "Unable to load todos.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task AddTodoAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newItem.Title))
+        {
+            return;
+        }
+
+        try
+        {
+            isSaving = true;
+            errorMessage = null;
+
+            var response = await Http.PostAsJsonAsync("api/todo", newItem);
+            response.EnsureSuccessStatusCode();
+
+            newItem = new TodoItem();
+            await LoadAsync();
+        }
+        catch
+        {
+            errorMessage = "Unable to add todo.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task SetCompletedAsync(TodoItem item, ChangeEventArgs e)
+    {
+        if (!bool.TryParse(e.Value?.ToString(), out var isCompleted))
+        {
+            return;
+        }
+
+        var updated = new TodoItem
+        {
+            Id = item.Id,
+            Title = item.Title,
+            Description = item.Description,
+            IsCompleted = isCompleted
+        };
+
+        try
+        {
+            errorMessage = null;
+
+            var response = await Http.PutAsJsonAsync($"api/todo/{item.Id}", updated);
+            response.EnsureSuccessStatusCode();
+
+            item.IsCompleted = isCompleted;
+        }
+        catch
+        {
+            errorMessage = "Unable to update todo.";
+        }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        try
+        {
+            errorMessage = null;
+
+            var response = await Http.DeleteAsync($"api/todo/{id}");
+            response.EnsureSuccessStatusCode();
+
+            items.RemoveAll(x => x.Id == id);
+        }
+        catch
+        {
+            errorMessage = "Unable to delete todo.";
+        }
+    }
+}

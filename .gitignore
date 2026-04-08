@@ -1,4 +1,6 @@
 .idea
+.vs
+
 ToDoStarter/ToDoStarter/bin
 ToDoStarter/ToDoStarter/obj
 ToDoStarter/ToDoStarter.Client/bin
